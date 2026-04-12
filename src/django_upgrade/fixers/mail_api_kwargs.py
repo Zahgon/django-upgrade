@@ -82,68 +82,6 @@ API_CONFIGS = {
 MESSAGE_MODULE_NAMES = frozenset({"EmailMessage", "EmailMultiAlternatives"})
 
 
-@fixer.register(ast.Call)
-def visit_Call(
-    state: State,
-    node: ast.Call,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    # Check for direct import or module import and get function config
-    if (
-        isinstance(node.func, ast.Name)
-        and (
-            (
-                (func_name := node.func.id) in API_CONFIGS
-                and func_name in state.from_imports["django.core.mail"]
-            )
-            or (
-                func_name in MESSAGE_MODULE_NAMES
-                and func_name in state.from_imports["django.core.mail.message"]
-            )
-        )
-    ) or (
-        isinstance(node.func, ast.Attribute)
-        and (func_name := node.func.attr) in API_CONFIGS
-        and isinstance(node.func.value, ast.Name)
-        and (
-            (
-                node.func.value.id == "mail"
-                and "mail" in state.from_imports["django.core"]
-            )
-            or (
-                func_name in MESSAGE_MODULE_NAMES
-                and node.func.value.id == "message"
-                and "message" in state.from_imports["django.core.mail"]
-            )
-        )
-    ):
-        api_config = API_CONFIGS[func_name]
-        num_posargs = len(node.args)
-        convertible_posargs = num_posargs - api_config.new_posargs
-
-        if convertible_posargs <= 0 or convertible_posargs > len(api_config.new_kwargs):
-            return
-
-        convertible_kwargs = api_config.new_kwargs[:convertible_posargs]
-
-        existing_kwargs = {kw.arg for kw in node.keywords}
-        if any(kw in existing_kwargs for kw in convertible_kwargs):
-            return
-
-        if not api_config.extra_kwargs:
-            unknown_kwargs = existing_kwargs - set(api_config.new_kwargs)
-            if unknown_kwargs:
-                return
-
-        yield (
-            ast_start_offset(node),
-            partial(
-                migrate_api_args,
-                api_config=api_config,
-                num_posargs=num_posargs,
-                convertible_posargs=convertible_posargs,
-            ),
-        )
 
 
 def migrate_api_args(
@@ -158,17 +96,4 @@ def migrate_api_args(
     Convert excess positional arguments to keyword arguments for email functions.
     Only converts arguments beyond the allowed positional count.
     """
-    open_idx = find(tokens, i, name=OP, src="(")
-    func_args, _close_idx = parse_call_args(tokens, open_idx)
-
-    for argindex in range(num_posargs - 1, num_posargs - convertible_posargs - 1, -1):
-        kwarg = api_config.new_kwargs[argindex - api_config.new_posargs]
-        arg_start, arg_end = func_args[argindex]
-
-        actual_arg_start = arg_start
-        while actual_arg_start < arg_end and tokens[actual_arg_start].name in (
-            "UNIMPORTANT_WS",
-            "NL",
-        ):
-            actual_arg_start += 1
-        tokens.insert(actual_arg_start, Token(name=CODE, src=f"{kwarg}="))
+    pass

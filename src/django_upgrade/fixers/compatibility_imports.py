@@ -120,50 +120,5 @@ REPLACEMENTS_EXCEPT_MIGRATIONS = {
 }
 
 
-@cache
-def _get_replacements(
-    version: tuple[int, int], looks_like_migrations_file: bool
-) -> Mapping[str, dict[str, str]]:
-    replacements: defaultdict[str, dict[str, str]] = defaultdict(dict)
-    for target_version, target_replacements in REPLACEMENTS_EXACT.items():
-        if target_version <= version:
-            for old_module, rewrite in target_replacements.items():
-                replacements[old_module].update(rewrite)
-
-    if not looks_like_migrations_file:
-        for (
-            target_version,
-            target_replacements,
-        ) in REPLACEMENTS_EXCEPT_MIGRATIONS.items():
-            if target_version <= version:
-                for old_module, rewrite in target_replacements.items():
-                    replacements[old_module].update(rewrite)
-
-    replacements.default_factory = None
-    return replacements
 
 
-@fixer.register(ast.ImportFrom)
-def visit_ImportFrom(
-    state: State,
-    node: ast.ImportFrom,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if not is_rewritable_import_from(node) or node.module is None:
-        return
-
-    replacements = _get_replacements(
-        state.settings.target_version, state.looks_like_migrations_file
-    )
-
-    if node.module in replacements and any(
-        alias.name in replacements[node.module] for alias in node.names
-    ):
-        yield (
-            ast_start_offset(node),
-            partial(
-                update_import_modules,
-                node=node,
-                module_rewrites=replacements[node.module],
-            ),
-        )

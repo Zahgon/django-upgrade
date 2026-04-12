@@ -25,21 +25,5 @@ OLD_NAME = "PASSWORD_RESET_TIMEOUT_DAYS"
 NEW_NAME = "PASSWORD_RESET_TIMEOUT"
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id == OLD_NAME
-    ):
-        yield ast_start_offset(node), partial(rewrite_setting, node=node)
 
 
-def rewrite_setting(tokens: list[Token], i: int, *, node: ast.Assign) -> None:
-    tokens[i] = tokens[i]._replace(name=CODE, src=NEW_NAME)
-    j = find(tokens, i, name=OP, src="=")
-    tokens.insert(j + 1, Token(name=CODE, src=" 60 * 60 * 24 *"))

@@ -22,33 +22,5 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Dict)
-def visit_Dict(
-    state: State,
-    node: ast.Dict,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        len(parents) >= 2
-        and isinstance(parents[-1], ast.Dict)
-        and isinstance((db_setting := parents[-2]), ast.Assign)
-        and len(db_setting.targets) == 1
-        and isinstance(db_setting.targets[0], ast.Name)
-        and db_setting.targets[0].id == "DATABASES"
-        and any(
-            (
-                isinstance(key, ast.Constant)
-                and key.value == "ENGINE"
-                and isinstance(val, ast.Constant)
-                and (target_node := val).value
-                == "django.db.backends.postgresql_psycopg2"
-            )
-            for key, val in zip(node.keys, node.values)
-        )
-    ):
-        yield ast_start_offset(target_node), replace_engine
 
 
-def replace_engine(tokens: list[Token], i: int) -> None:
-    src = str_repr_matching("django.db.backends.postgresql", match_quotes=tokens[i].src)
-    replace(tokens, i, src=src)

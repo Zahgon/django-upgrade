@@ -57,33 +57,12 @@ class State:
         self.filename = filename
         self.from_imports = from_imports
 
-    @cached_property
-    def looks_like_admin_file(self) -> bool:
-        return admin_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_command_file(self) -> bool:
-        return commands_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_dunder_init_file(self) -> bool:
-        return dunder_init_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_migrations_file(self) -> bool:
-        return migrations_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_settings_file(self) -> bool:
-        return settings_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_test_file(self) -> bool:
-        return test_re.search(self.filename) is not None
 
-    @cached_property
-    def looks_like_models_file(self) -> bool:
-        return models_re.search(self.filename) is not None
 
 
 AST_T = TypeVar("AST_T", bound=ast.AST)
@@ -106,55 +85,6 @@ class ASTCallbackMapping(Protocol):
         ...
 
 
-def visit(
-    tree: ast.Module,
-    settings: Settings,
-    filename: str,
-) -> dict[Offset, list[TokenFunc]]:
-    state = State(
-        settings=settings,
-        filename=filename,
-        from_imports=defaultdict(set),
-    )
-    ast_funcs = get_ast_funcs(state, settings)
-
-    nodes: list[tuple[ast.AST, tuple[ast.AST, ...]]] = [(tree, ())]
-    ret = defaultdict(list)
-    while nodes:
-        node, parents = nodes.pop()
-
-        for ast_func in ast_funcs[type(node)]:
-            for offset, token_func in ast_func(state, node, parents):
-                ret[offset].append(token_func)
-
-        if (
-            isinstance(node, ast.ImportFrom)
-            and node.level == 0
-            and (
-                node.module is not None
-                and (
-                    node.module.startswith("django.")
-                    or node.module in ("django", "unittest")
-                )
-            )
-        ):
-            state.from_imports[node.module].update(
-                name.name
-                for name in node.names
-                if name.asname is None and name.name != "*"
-            )
-
-        subparents = parents + (node,)
-        for name in reversed(node._fields):
-            value = getattr(node, name)
-
-            if isinstance(value, ast.AST):
-                nodes.append((value, subparents))
-            elif isinstance(value, list):
-                for subvalue in reversed(value):
-                    if isinstance(subvalue, ast.AST):
-                        nodes.append((subvalue, subparents))
-    return ret
 
 
 class Fixer:
@@ -181,9 +111,6 @@ class Fixer:
     def register(
         self, type_: type[AST_T]
     ) -> Callable[[ASTFunc[AST_T]], ASTFunc[AST_T]]:
-        def decorator(func: ASTFunc[AST_T]) -> ASTFunc[AST_T]:
-            self.ast_funcs[type_].append(func)
-            return func
 
         return decorator
 
@@ -202,14 +129,3 @@ def _import_fixers() -> None:
 _import_fixers()
 
 
-def get_ast_funcs(state: State, settings: Settings) -> ASTCallbackMapping:
-    ast_funcs: ASTCallbackMapping = defaultdict(list)
-    for fixer in FIXERS.values():
-        if fixer.name not in settings.enabled_fixers:
-            continue
-        if fixer.min_version <= state.settings.target_version and (
-            fixer.condition is None or fixer.condition(state)
-        ):
-            for type_, type_funcs in fixer.ast_funcs.items():
-                ast_funcs[type_].extend(type_funcs)
-    return ast_funcs

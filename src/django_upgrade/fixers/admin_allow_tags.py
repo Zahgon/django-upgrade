@@ -22,21 +22,3 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        (
-            "admin" in state.from_imports["django.contrib"]
-            or "admin" in state.from_imports["django.contrib.gis"]
-        )
-        and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Attribute)
-        and node.targets[0].attr == "allow_tags"
-        and isinstance(node.value, ast.Constant)
-        and node.value.value is True
-    ):
-        yield ast_start_offset(node), partial(erase_node, node=node)

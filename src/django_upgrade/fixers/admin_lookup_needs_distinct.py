@@ -26,38 +26,5 @@ RENAMES = {
 }
 
 
-@fixer.register(ast.ImportFrom)
-def visit_ImportFrom(
-    state: State,
-    node: ast.ImportFrom,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if node.module == MODULE and is_rewritable_import_from(node):
-        name_map = {}
-        for alias in node.names:
-            if alias.name in RENAMES:
-                name_map[alias.name] = RENAMES[alias.name]
-
-        if name_map:
-            yield (
-                ast_start_offset(node),
-                partial(
-                    update_import_names,
-                    node=node,
-                    name_map=name_map,
-                ),
-            )
 
 
-@fixer.register(ast.Name)
-def visit_Name(
-    state: State,
-    node: ast.Name,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (name := node.id) in RENAMES and name in state.from_imports[MODULE]:
-        new_name = RENAMES[name]
-        yield (
-            ast_start_offset(node),
-            partial(find_and_replace_name, name=name, new=new_name),
-        )

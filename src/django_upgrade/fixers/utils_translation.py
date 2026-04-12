@@ -30,49 +30,7 @@ NAME_MAP = {
 }
 
 
-@fixer.register(ast.ImportFrom)
-def visit_ImportFrom(
-    state: State,
-    node: ast.ImportFrom,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        node.module == MODULE
-        and is_rewritable_import_from(node)
-        and any(alias.name in NAME_MAP for alias in node.names)
-    ):
-        yield (
-            ast_start_offset(node),
-            partial(update_import_names, node=node, name_map=NAME_MAP),
-        )
 
 
-@fixer.register(ast.Name)
-def visit_Name(
-    state: State,
-    node: ast.Name,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (name := node.id) in NAME_MAP and name in state.from_imports[MODULE]:
-        yield (
-            ast_start_offset(node),
-            partial(find_and_replace_name, name=name, new=NAME_MAP[name]),
-        )
 
 
-@fixer.register(ast.Attribute)
-def visit_Attribute(
-    state: State,
-    node: ast.Attribute,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        (name := node.attr) in NAME_MAP
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "translation"
-        and "translation" in state.from_imports["django.utils"]
-    ):
-        yield (
-            ast_start_offset(node),
-            partial(find_and_replace_name, name=name, new=NAME_MAP[name]),
-        )

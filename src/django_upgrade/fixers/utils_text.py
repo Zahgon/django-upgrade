@@ -32,36 +32,7 @@ NAME_MAP = {
 }
 
 
-@fixer.register(ast.ImportFrom)
-def visit_ImportFrom(
-    state: State,
-    node: ast.ImportFrom,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        node.level == 0
-        and node.module == MODULE
-        and any(
-            (alias.name == OLD_NAME and alias.asname is None) for alias in node.names
-        )
-    ):
-        yield ast_start_offset(node), partial(fix_import, node=node)
 
 
-def fix_import(tokens: list[Token], i: int, *, node: ast.ImportFrom) -> None:
-    j, indent = extract_indent(tokens, i)
-    update_import_names(tokens, i, node=node, name_map={OLD_NAME: ""})
-    insert(tokens, j, new_src=f"{indent}import html\n")
 
 
-@fixer.register(ast.Name)
-def visit_Name(
-    state: State,
-    node: ast.Name,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if node.id == OLD_NAME and OLD_NAME in state.from_imports[MODULE]:
-        yield (
-            ast_start_offset(node),
-            partial(find_and_replace_name, name=OLD_NAME, new="html.escape"),
-        )

@@ -22,33 +22,5 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        isinstance(parents[-1], ast.ClassDef)
-        and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id in ("allow_database_queries", "multi_db")
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, bool)
-    ):
-        yield (
-            ast_start_offset(node),
-            partial(replace_assignment, node=node, value=node.value.value),
-        )
 
 
-def replace_assignment(
-    tokens: list[Token], i: int, *, node: ast.Assign, value: bool
-) -> None:
-    new_src = "databases = "
-    if value:
-        new_src += '"__all__"'
-    else:
-        new_src += "[]"
-    j = find_last_token(tokens, i, node=node)
-    tokens[i : j + 1] = [Token(name=CODE, src=new_src)]

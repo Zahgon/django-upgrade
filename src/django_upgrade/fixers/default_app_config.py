@@ -22,18 +22,3 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        isinstance(parents[-1], ast.Module)
-        and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id == "default_app_config"
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, str)
-    ):
-        yield ast_start_offset(node), partial(erase_node, node=node)

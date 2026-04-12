@@ -22,22 +22,3 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        isinstance(parents[-1], ast.ClassDef)
-        and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id == "requires_system_checks"
-        and isinstance(node.value, ast.Constant)
-        and (node.value.value is True or node.value.value is False)
-    ):
-        if node.value.value:
-            new_src = '"__all__"'
-        else:
-            new_src = "[]"
-        yield ast_start_offset(node.value), partial(replace, src=new_src)

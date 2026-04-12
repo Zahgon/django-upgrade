@@ -23,29 +23,3 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Assign)
-def visit_Assign(
-    state: State,
-    node: ast.Assign,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name)
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, str)
-        and node.value.value == "django.db.models.BigAutoField"
-        and (
-            state.looks_like_settings_file
-            and node.targets[0].id == "DEFAULT_AUTO_FIELD"
-            and (
-                isinstance(parents[-1], ast.Module)
-                or (
-                    isinstance(parents[-1], ast.ClassDef)
-                    and len(parents[-1].body) > 1
-                    and isinstance(parents[-2], ast.Module)
-                )
-            )
-        )
-    ):
-        yield ast_start_offset(node), partial(erase_node, node=node)

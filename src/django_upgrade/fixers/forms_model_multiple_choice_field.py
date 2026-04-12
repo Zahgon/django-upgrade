@@ -21,34 +21,3 @@ fixer = Fixer(
 )
 
 
-@fixer.register(ast.Call)
-def visit_Call(
-    state: State,
-    node: ast.Call,
-    parents: tuple[ast.AST, ...],
-) -> Iterable[tuple[Offset, TokenFunc]]:
-    if (
-        (
-            (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr == "ModelMultipleChoiceField"
-                and "forms" in state.from_imports["django"]
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "forms"
-            )
-            or (
-                isinstance(node.func, ast.Name)
-                and node.func.id == "ModelMultipleChoiceField"
-                and node.func.id in state.from_imports["django.forms"]
-            )
-        )
-        and any(
-            (error_message_node := kw).arg == "error_messages" for kw in node.keywords
-        )
-        and isinstance(error_message_node.value, ast.Dict)
-        and any(
-            (isinstance(key, ast.Constant) and (list_node := key).value == "list")
-            for key in error_message_node.value.keys
-        )
-    ):
-        yield ast_start_offset(list_node), partial(replace, src='"invalid_list"')
